@@ -1,0 +1,10 @@
+# Material Comercial - Google Play (HappyBee)
+
+-Nombre comercial:HappyBee
+-Frase promocional (Tagline):Cepillado guiado de 2 minutos para niños de 7 a 12 años y control para apoderados.
+-Descripción breve:Guía interactiva de cepillado dental en 4 zonas de 30 segundos con seguimiento para apoderados.
+-Descripción completa:HappyBee es una aplicación móvil diseñada para apoyar a niños y niñas de 7 a 12 años en la adquisición de hábitos de higiene bucal mediante una sesión guiada de 120 segundos dividida en 4 cuadrantes de 30 segundos con instrucciones de barrido. Durante una sesión activa, integra captura fotográfica con cámara real (con manejo seguro ante denegación de permisos o fallos de almacenamiento, registrando como `sin_evidencia` cuando corresponda) y almacena el historial de sesiones en Firebase vinculado a la cuenta del apoderado.
+-Público objetivo y necesidad:Niños de 7 a 12 años que requieren apoyo visual y temporalizador para completar el cepillado de 2 minutos, y apoderados que desean revisar la constancia de las sesiones.
+-Propuesta de valor y categoría:Combina guía por zonas en tiempo real, evidencia opcional de sesión y aislamiento de datos por usuario mediante Firebase Security Rules. Categoría propuesta: Salud y bienestar / Estilo de vida.
+-Palabras clave:higiene bucal, cepillado dental, niños, temporizador 2 minutos, apoderados, hábitos saludables.
+-Política de privacidad (Demostración):HappyBee utiliza autenticación por correo y contraseña mediante Firebase Authentication y almacena perfiles infantiles ficticios e historial de sesiones en Cloud Firestore bajo reglas de acceso restringidas al `apoderadoUid` autenticado. El acceso a la cámara se solicita únicamente durante una sesión activa; si el permiso es denegado o no se obtiene evidencia, la sesión se guarda igualmente sin foto. No se recopilan datos personales ni fotografías reales de menores en entornos de demostración.
