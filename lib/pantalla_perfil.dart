@@ -87,7 +87,7 @@ class _PantallaPerfilNinoState extends State<PantallaPerfilNino> {
           child: ListView(
             children: [
               const Text(
-                'Datos del niÃ±o o niÃ±a (7 a 12 aÃ±os)',
+                'Datos del niño o niña (7 a 12 años)',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -98,7 +98,7 @@ class _PantallaPerfilNinoState extends State<PantallaPerfilNino> {
               TextFormField(
                 controller: _nombreController,
                 decoration: const InputDecoration(
-                  labelText: 'Nombre o apodo del niÃ±o/a',
+                  labelText: 'Nombre o apodo del niño/a',
                   prefixIcon: Icon(Icons.child_care),
                 ),
                 validator: (v) =>
@@ -108,11 +108,11 @@ class _PantallaPerfilNinoState extends State<PantallaPerfilNino> {
               DropdownButtonFormField<int>(
                 initialValue: _edadSeleccionada,
                 decoration: const InputDecoration(
-                  labelText: 'Edad (aÃ±os)',
+                  labelText: 'Edad (años)',
                   prefixIcon: Icon(Icons.cake_outlined),
                 ),
                 items: [7, 8, 9, 10, 11, 12]
-                    .map((e) => DropdownMenuItem(initialValue: e, child: Text('$e aÃ±os')))
+                    .map((e) => DropdownMenuItem(value: e, child: Text('$e años')))
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _edadSeleccionada = val);
