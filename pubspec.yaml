@@ -105,8 +105,9 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-
 flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/brand/logo/2021- Round Logo 02.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/brand/logo/2021- Round Logo 02.png"
