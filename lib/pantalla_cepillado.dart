@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'modelos.dart';
 import 'tema_happybee.dart';
@@ -21,13 +23,13 @@ class PantallaCepillado extends StatefulWidget {
 }
 
 class _PantallaCepilladoState extends State<PantallaCepillado> {
-  // Constante configurable para pruebas (estandar MVP: 120 segundos = 2 minutos)
   static const int duracionEstandarSegundos = 120;
 
   late int _segundosRestantes;
   late int _segundoCapturaAleatoria;
   Timer? _timer;
 
+  final GlobalKey _camaraKey = GlobalKey();
   CameraController? _cameraController;
   bool _camaraDisponible = false;
   bool _fotoIntentada = false;
@@ -40,7 +42,6 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
   void initState() {
     super.initState();
     _segundosRestantes = duracionEstandarSegundos;
-    // Segundo aleatorio dentro de la sesion activa (entre seg 25 y seg 95)
     final maxRango = (duracionEstandarSegundos - 25).clamp(10, 70);
     _segundoCapturaAleatoria = 20 + Random().nextInt(maxRango);
     _iniciarCamaraYTemporizador();
@@ -63,31 +64,26 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
         }
         return;
       }
-
       final camaraFrontal = camaras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.front,
         orElse: () => camaras.first,
       );
-
       final controller = CameraController(
         camaraFrontal,
         ResolutionPreset.medium,
         enableAudio: false,
       );
-
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
         return;
       }
-
       setState(() {
         _cameraController = controller;
         _camaraDisponible = true;
         _mensajeCamara = 'Cámara lista: se tomará una foto de validación durante el cepillado.';
       });
     } catch (_) {
-      // Si el usuario niega permiso de camara o ocurre error, la sesion NO se bloquea
       if (mounted) {
         setState(() {
           _camaraDisponible = false;
@@ -104,13 +100,11 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
         timer.cancel();
         return;
       }
-
       final transcurridos = duracionEstandarSegundos - _segundosRestantes;
       if (!_fotoIntentada && transcurridos >= _segundoCapturaAleatoria) {
         _fotoIntentada = true;
-        _capturarYSubirEvidencia();
+        await _capturarYSubirEvidencia();
       }
-
       if (_segundosRestantes <= 1) {
         timer.cancel();
         setState(() => _segundosRestantes = 0);
@@ -122,35 +116,34 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
   }
 
   Future<void> _capturarYSubirEvidencia() async {
-    if (!_camaraDisponible ||
-        _cameraController == null ||
-        !_cameraController!.value.isInitialized) {
+    if (!_camaraDisponible || _cameraController == null || !_cameraController!.value.isInitialized) {
       return;
     }
-
     try {
-      final XFile archivo = await _cameraController!.takePicture();
-      final uid = FirebaseAuth.instance.currentUser!.uid;
-      final nombreArchivo = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('evidences/$uid/$nombreArchivo');
-
-      await ref.putFile(File(archivo.path));
-      final url = await ref.getDownloadURL();
-
+      final boundary = _camaraKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 1.5);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final dirLocal = await getApplicationDocumentsDirectory();
+      final carpetaEvidencias = Directory('${dirLocal.path}/happybee_evidencias');
+      if (!await carpetaEvidencias.exists()) {
+        await carpetaEvidencias.create(recursive: true);
+      }
+      final rutaGuardada = '${carpetaEvidencias.path}/${DateTime.now().millisecondsSinceEpoch}.png';
+      await File(rutaGuardada).writeAsBytes(byteData.buffer.asUint8List());
       if (mounted) {
         setState(() {
-          _evidenciaUrl = url;
+          _evidenciaUrl = rutaGuardada;
           _estadoEvidencia = 'capturada';
-          _mensajeCamara = '¡Evidencia fotográfica capturada con éxito!';
+          _mensajeCamara = '¡Evidencia fotográfica guardada localmente!';
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _estadoEvidencia = 'sin_evidencia';
-          _mensajeCamara = 'No se pudo subir la foto; la sesión se guardará sin evidencia.';
+          _mensajeCamara = 'No se pudo guardar la foto; la sesión se guardará sin evidencia.';
         });
       }
     }
@@ -159,7 +152,6 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
   Future<void> _finalizarYGuardarSesion() async {
     if (_guardando) return;
     setState(() => _guardando = true);
-
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
       await FirebaseFirestore.instance.collection('brushing_sessions').add({
@@ -172,7 +164,6 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
         'evidenciaUrl': _evidenciaUrl,
         'estadoEvidencia': _estadoEvidencia,
       });
-
       if (!mounted) return;
       await showDialog(
         context: context,
@@ -181,10 +172,7 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
           backgroundColor: TemaHappyBee.cremaFondo,
           title: const Text(
             '¡Cepillado Completado!',
-            style: TextStyle(
-              color: TemaHappyBee.azulPrincipal,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: TemaHappyBee.azulPrincipal, fontWeight: FontWeight.bold),
           ),
           content: Text(
             '¡Excelente trabajo, ${widget.perfilNino.nombre}! Completaste los 2 minutos de cepillado.\n\nEstado de evidencia: ${_estadoEvidencia == 'capturada' ? 'Foto registrada' : 'Sin evidencia'}',
@@ -201,17 +189,14 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
     } catch (e) {
       if (mounted) {
         setState(() => _guardando = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al guardar sesión: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al guardar sesión: $e')));
       }
     }
   }
 
   int get _zonaActual {
     final transcurridos = duracionEstandarSegundos - _segundosRestantes;
-    final bloque = (transcurridos ~/ (duracionEstandarSegundos ~/ 4)).clamp(0, 3);
-    return bloque;
+    return (transcurridos ~/ (duracionEstandarSegundos ~/ 4)).clamp(0, 3);
   }
 
   Map<String, String> get _infoZona {
@@ -256,16 +241,12 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
   Widget build(BuildContext context) {
     final zona = _infoZona;
     final progreso = 1.0 - (_segundosRestantes / duracionEstandarSegundos);
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Cepillado de ${widget.perfilNino.nombre}'),
-      ),
+      appBar: AppBar(title: Text('Cepillado de ${widget.perfilNino.nombre}')),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            // Temporizador visual 02:00
             Container(
               padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
               decoration: BoxDecoration(
@@ -277,11 +258,7 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
                 children: [
                   Text(
                     _formatearTiempo(_segundosRestantes),
-                    style: const TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.bold,
-                      color: TemaHappyBee.negroFranjas,
-                    ),
+                    style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: TemaHappyBee.negroFranjas),
                   ),
                   const SizedBox(height: 8),
                   LinearProgressIndicator(
@@ -295,8 +272,6 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
               ),
             ),
             const SizedBox(height: 18),
-
-            // Diagrama visual de 4 zonas bucales
             Row(
               children: [
                 _cuadranteWidget(0, 'Sup. Der.'),
@@ -313,8 +288,6 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
               ],
             ),
             const SizedBox(height: 16),
-
-            // Instruccion tecnica de barrido
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -328,68 +301,47 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.cleaning_services_rounded,
-                          color: TemaHappyBee.azulPrincipal),
+                      const Icon(Icons.cleaning_services_rounded, color: TemaHappyBee.azulPrincipal),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
                           zona['titulo']!,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: TemaHappyBee.azulPrincipal,
-                          ),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: TemaHappyBee.azulPrincipal),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    zona['instruccion']!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14),
-                  ),
+                  Text(zona['instruccion']!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-
-            // Vista previa real de camara + aviso de privacidad
             Expanded(
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: TemaHappyBee.celesteClaro,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: BoxDecoration(color: TemaHappyBee.celesteClaro, borderRadius: BorderRadius.circular(16)),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (_camaraDisponible &&
-                        _cameraController != null &&
-                        _cameraController!.value.isInitialized)
+                    if (_camaraDisponible && _cameraController != null && _cameraController!.value.isInitialized)
                       Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: CameraPreview(_cameraController!),
+                        child: RepaintBoundary(
+                          key: _camaraKey,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: CameraPreview(_cameraController!),
+                          ),
                         ),
                       )
                     else
-                      const Icon(
-                        Icons.no_photography_outlined,
-                        size: 42,
-                        color: TemaHappyBee.azulPrincipal,
-                      ),
+                      const Icon(Icons.no_photography_outlined, size: 42, color: TemaHappyBee.azulPrincipal),
                     const SizedBox(height: 6),
                     Text(
                       _mensajeCamara ?? 'Iniciando verificación...',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: TemaHappyBee.negroFranjas,
-                      ),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: TemaHappyBee.negroFranjas),
                     ),
                   ],
                 ),
@@ -409,31 +361,13 @@ class _PantallaCepilladoState extends State<PantallaCepillado> {
         decoration: BoxDecoration(
           color: activo ? TemaHappyBee.azulPrincipal : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: activo
-                ? TemaHappyBee.amarilloPrincipal
-                : TemaHappyBee.azulSuave,
-            width: activo ? 2.5 : 1,
-          ),
+          border: Border.all(color: activo ? TemaHappyBee.amarilloPrincipal : TemaHappyBee.azulSuave, width: activo ? 2.5 : 1),
         ),
         child: Column(
           children: [
-            Icon(
-              activo ? Icons.brush_rounded : Icons.check_circle_outline,
-              color: activo
-                  ? TemaHappyBee.amarilloPrincipal
-                  : TemaHappyBee.azulMedio,
-              size: 20,
-            ),
+            Icon(activo ? Icons.brush_rounded : Icons.check_circle_outline, color: activo ? TemaHappyBee.amarilloPrincipal : TemaHappyBee.azulMedio, size: 20),
             const SizedBox(height: 4),
-            Text(
-              etiqueta,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: activo ? Colors.white : TemaHappyBee.negroFranjas,
-              ),
-            ),
+            Text(etiqueta, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: activo ? Colors.white : TemaHappyBee.negroFranjas)),
           ],
         ),
       ),

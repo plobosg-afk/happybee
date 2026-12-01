@@ -66,7 +66,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
             Image.asset(
               'assets/brand/logo/2021- Round Logo 02.png',
               height: 110,
-              errorBuilder: (_, __, ___) => const Icon(
+              errorBuilder: (_, _, _) => const Icon(
                 Icons.account_circle,
                 size: 80,
                 color: TemaHappyBee.azulPrincipal,

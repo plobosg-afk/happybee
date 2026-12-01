@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -294,12 +295,7 @@ class HomeApoderado extends StatelessWidget {
                                             builder: (_) => AlertDialog(
                                               title: const Text(
                                                   'Evidencia de Cepillado'),
-                                              content: Image.network(
-                                                s.evidenciaUrl,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const Text(
-                                                        'No se pudo cargar la imagen.'),
-                                              ),
+                                              content: (s.evidenciaUrl.startsWith('/') || s.evidenciaUrl.contains(':\\') || s.evidenciaUrl.contains('happybee_evidencias') ? Image.file(File(s.evidenciaUrl), errorBuilder: (_, _, _) => const Text('No se pudo cargar la imagen local.')) : Image.network(s.evidenciaUrl, errorBuilder: (_, _, _) => const Text('No se pudo cargar la imagen.'))),
                                               actions: [
                                                 TextButton(
                                                   onPressed: () =>

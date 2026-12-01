@@ -37,8 +37,8 @@ dependencies:
   firebase_core: ^5.0.0
   firebase_auth: ^7.0.0
   cloud_firestore: ^7.2.0
-  firebase_storage: ^14.1.0
   camera: ^0.12.2
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -50,6 +50,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -103,3 +104,9 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/brand/logo/2021- Round Logo 02.png"

@@ -18,7 +18,7 @@ class PantallaBienvenida extends StatelessWidget {
               Image.asset(
                 'assets/brand/logo/2021- Logo 02.png',
                 height: 170,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, _, _) => const Icon(
                   Icons.emoji_nature,
                   size: 110,
                   color: TemaHappyBee.azulPrincipal,
