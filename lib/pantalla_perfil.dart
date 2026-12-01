@@ -112,7 +112,7 @@ class _PantallaPerfilNinoState extends State<PantallaPerfilNino> {
                   prefixIcon: Icon(Icons.cake_outlined),
                 ),
                 items: [7, 8, 9, 10, 11, 12]
-                    .map((e) => DropdownMenuItem(value: e, child: Text('$e aÃ±os')))
+                    .map((e) => DropdownMenuItem(initialValue: e, child: Text('$e aÃ±os')))
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _edadSeleccionada = val);
